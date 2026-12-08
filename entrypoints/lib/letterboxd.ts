@@ -152,21 +152,13 @@ function extractRatings(doc: Document, ratings: RatingMap) {
     if (id && Number.isFinite(rating) && rating > 0) {
       ratings.set(id, rating);
       found += 1;
-      console.log("[Double Feature] rating found", { id, rating });
     }
-  });
-
-  console.log("[Double Feature] ratings parsed", {
-    gridItems: entries.length,
-    entries: entries.length,
-    found,
   });
 }
 
 export async function getRatings(username: string) {
   const cachedRatings = await getCachedRatings(username);
   if (cachedRatings) {
-    console.log("[Double Feature] ratings cache hit", { username, totalRatings: cachedRatings.size });
     return cachedRatings;
   }
 
@@ -177,17 +169,10 @@ export async function getRatings(username: string) {
   ).href;
 
   for (let page = 1; page <= MAX_RATING_PAGES && url; page += 1) {
-    console.log("[Double Feature] fetching ratings page", { page, url });
 
     const response = await fetchRatingsPage(url);
     const doc = pageDocument(await response.text());
     extractRatings(doc, ratings);
-    console.log("[Double Feature] ratings page loaded", {
-      username,
-      page,
-      totalRatings: ratings.size,
-      title: doc.title,
-    });
     const href = doc
       .querySelector<HTMLAnchorElement>(".paginate-nextprev .next, a.next")
       ?.getAttribute("href");

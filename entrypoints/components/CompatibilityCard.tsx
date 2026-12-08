@@ -13,8 +13,9 @@ import {
   getCachedRatings,
 } from "../lib/cache";
 import { HStack, VStack } from "./Stacks";
+import { motion, useMotionValue, useTransform, animate } from "motion/react";
 
-const Card = styled.div`
+const Card = styled(motion.div)`
   margin: 18px 0 24px;
   color: #d8e0e6;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -82,19 +83,18 @@ const Summary = styled.div`
   }
 `;
 
-const Score = styled.div<{ $color: string; $score: number }>`
+const Score = styled(motion.div)`
   display: grid;
   width: 72px;
   height: 72px;
   place-items: center;
-  flex: 0 0 auto;
   border-radius: 50%;
+  position: relative;
 
   background: conic-gradient(
-    ${({ $color, $score }) => `${$color} ${$score}%, #38454e ${$score}% 100%`}
+    var(--score-color) var(--score-progress),
+    #38454e var(--score-progress) 100%
   );
-
-  position: relative;
 
   &::before {
     content: "";
@@ -107,7 +107,6 @@ const Score = styled.div<{ $color: string; $score: number }>`
   color: #fff;
   font-size: 22px;
   font-weight: 800;
-  line-height: 1;
 
   span {
     position: relative;
@@ -164,6 +163,48 @@ function scoreColor(result: Comparison | null) {
   return result.score >= 50 ? "#f5b941" : "#e55b4f";
 }
 
+function getConfidenceLevel(confidence: number): string {
+  if (confidence < 0.15) return "limited data";
+  if (confidence < 0.30) return "small sample size";
+  if (confidence < 0.45) return "normal sample size";
+  if (confidence < 0.60) return "decent sample size";
+  if (confidence < 0.75) return "good sample size";
+  return "great sample size";
+}
+
+function AnimatedScore({ result }: { result: Comparison }) {
+  const progress = useMotionValue(0);
+  const roundedScore = useTransform(
+    progress,
+    (value) => `${Math.round(value)}%`,
+  );
+
+  useEffect(() => {
+    const controls = animate(progress, result.score, {
+      duration: 1.2,
+      ease: [0.22, 1, 0.36, 1],
+    });
+
+    return controls.stop;
+  }, [result.score, progress]);
+
+  return (
+    <Score
+      initial={{ opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.35 }}
+      style={
+        {
+          "--score-progress": useTransform(progress, (v) => `${v}%`),
+          "--score-color": scoreColor(result),
+        } as any
+      }
+    >
+      <motion.span>{roundedScore}</motion.span>
+    </Score>
+  );
+}
+
 export default function CompatibilityCard({ target }: { target: string }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Comparison | null>(null);
@@ -180,7 +221,6 @@ export default function CompatibilityCard({ target }: { target: string }) {
         const username = await getLoggedInUsername();
         const savedComparison = await getCachedComparison(username, target);
         if (savedComparison) {
-          console.log("[Double Feature] compatibility cache hit", { username, target });
           if (active) setResult(savedComparison);
           return;
         }
@@ -193,24 +233,22 @@ export default function CompatibilityCard({ target }: { target: string }) {
 
         const comparison = compareRatings(yourRatings, theirRatings);
         await cacheComparison(username, target, comparison);
-        console.log("[Double Feature] calculated compatibility from ratings cache", { username, target });
         if (active) setResult(comparison);
       } catch {
-        // The button remains available when there is no signed-in cache entry.
       } finally {
         if (active) setCacheChecked(true);
       }
     };
 
     void restoreCachedComparison();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [target]);
 
   const calculate = async () => {
     setLoading(true);
     setError(null);
-
-    console.log("starting!");
 
     try {
       const enteredUsername = manualUsername.trim();
@@ -234,10 +272,6 @@ export default function CompatibilityCard({ target }: { target: string }) {
 
       const cachedComparison = await getCachedComparison(username, target);
       if (cachedComparison) {
-        console.log("[Double Feature] compatibility cache hit", {
-          username,
-          target,
-        });
         setResult(cachedComparison);
         return;
       }
@@ -262,7 +296,15 @@ export default function CompatibilityCard({ target }: { target: string }) {
   };
 
   return (
-    <Card>
+    <Card
+      layout
+      transition={{
+        layout: {
+          duration: 0.2,
+          ease: [0.22, 1, 0.36, 1],
+        },
+      }}
+    >
       <Head fill_width hor="between">
         <VStack hor="left">
           <Kicker>Double Feature</Kicker>
@@ -277,19 +319,29 @@ export default function CompatibilityCard({ target }: { target: string }) {
 
       {result ? (
         <Body>
-          <Score $color={scoreColor(result)} $score={result.score}>
-            <span>{result.score}%</span>
-          </Score>
+          <AnimatedScore result={result} />
           <Summary>
-            <strong>{verdict(result.score, result.shared)}</strong>
+            <VStack fill_width hor="left" gap="xs">
+              <strong>{verdict(result.score, result.shared)}</strong>
+              <small>based on a {getConfidenceLevel(result.confidence)}</small>
+            </VStack>
+
             <Stats>
               <Stat>
                 <b>{result.shared}</b>
                 <span>rated in common</span>
               </Stat>
               <Stat>
-                <b>{result.closeRatings}</b>
+                <b>{result.sameRatings}</b>
+                <span>same ratings</span>
+              </Stat>
+              <Stat>
+                <b>{result.closeRatings + result.sameRatings}</b>
                 <span>close ratings</span>
+              </Stat>
+              <Stat>
+                <b>{result.shared}</b>
+                <span>shared titles</span>
               </Stat>
               <Stat>
                 <b>

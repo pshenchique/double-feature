@@ -340,10 +340,6 @@ export default function CompatibilityCard({ target }: { target: string }) {
                 <span>close ratings</span>
               </Stat>
               <Stat>
-                <b>{result.shared}</b>
-                <span>shared titles</span>
-              </Stat>
-              <Stat>
                 <b>
                   {result.yourRated} / {result.theirRated}
                 </b>

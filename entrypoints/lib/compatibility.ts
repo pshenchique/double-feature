@@ -39,10 +39,9 @@ export function compareRatings(
 
   const confidence = shared / (shared + CONFIDENCE_THRESHOLD);
 
-  const adjustedConfidence = 1 - (1 - confidence) / 2;
 
   const score = shared
-    ? Math.round((similarityTotal / shared) * adjustedConfidence * 100)
+    ? Math.round((similarityTotal / shared) * 100)
     : 0;
 
   return {

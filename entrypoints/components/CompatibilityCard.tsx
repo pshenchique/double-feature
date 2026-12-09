@@ -165,9 +165,9 @@ function scoreColor(result: Comparison | null) {
 
 function getConfidenceLevel(confidence: number): string {
   if (confidence < 0.15) return "limited data";
-  if (confidence < 0.30) return "small sample size";
+  if (confidence < 0.3) return "small sample size";
   if (confidence < 0.45) return "normal sample size";
-  if (confidence < 0.60) return "decent sample size";
+  if (confidence < 0.6) return "decent sample size";
   if (confidence < 0.75) return "good sample size";
   return "great sample size";
 }
@@ -212,6 +212,7 @@ export default function CompatibilityCard({ target }: { target: string }) {
   const [showManualUsername, setShowManualUsername] = useState<boolean>(false);
   const [manualUsername, setManualUsername] = useState("");
   const [cacheChecked, setCacheChecked] = useState(false);
+  const [isOwnProfile, setIsOwnProfile] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -219,6 +220,12 @@ export default function CompatibilityCard({ target }: { target: string }) {
     const restoreCachedComparison = async () => {
       try {
         const username = await getLoggedInUsername();
+
+        if (username.toLowerCase() === target.toLowerCase()) {
+          if (active) setIsOwnProfile(true);
+          return;
+        }
+
         const savedComparison = await getCachedComparison(username, target);
         if (savedComparison) {
           if (active) setResult(savedComparison);
@@ -229,10 +236,12 @@ export default function CompatibilityCard({ target }: { target: string }) {
           getCachedRatings(username),
           getCachedRatings(target),
         ]);
+
         if (!yourRatings || !theirRatings) return;
 
         const comparison = compareRatings(yourRatings, theirRatings);
         await cacheComparison(username, target, comparison);
+
         if (active) setResult(comparison);
       } catch {
       } finally {
@@ -241,6 +250,7 @@ export default function CompatibilityCard({ target }: { target: string }) {
     };
 
     void restoreCachedComparison();
+
     return () => {
       active = false;
     };
@@ -294,6 +304,10 @@ export default function CompatibilityCard({ target }: { target: string }) {
       setLoading(false);
     }
   };
+
+  if (isOwnProfile) {
+    return null;
+  }
 
   return (
     <Card
